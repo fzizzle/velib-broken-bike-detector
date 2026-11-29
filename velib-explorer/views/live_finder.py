@@ -1,8 +1,8 @@
 """Live Finder (prototype): rider-facing mobile screens built on the live Paris
 feed and the broken-bike detector's default flagging rule.
 
-Three phone-sized screens, selected by `?screen=map|station|report` (and an
-optional `?station=<station_id>`):
+Three phone-sized screens, selected by `?screen=map|station|report` (with
+optional `?station=<station_id>` and `?lang=en|fr`, default `en`):
   - map:     nearby stations around central Paris, flagged ones hatched as
              likely broken, plus the nearest good station card.
   - station: one station's counts and dock-type grid (hatched for unaccounted
@@ -24,6 +24,7 @@ from velib import config, detect, geo, ui  # noqa: E402
 
 CITY = "paris"
 SCREENS = ("map", "station", "report")
+LANGS = ("en", "fr")
 
 # Default rider position: Rue Saint-Augustin / Rue de Choiseul, between
 # Choiseul - Quatre Septembre and Opéra.
@@ -32,7 +33,153 @@ DEFAULT_YOU_LON = 2.3346
 
 WALK_METRES_PER_MIN = 75.0      # ~4.5 km/h straight-line walking pace
 DEFAULT_DOCK_NUMBER = 4
+REPORT_REASON_KEYS = ("flat_tyre", "brakes", "chain", "battery", "saddle", "other")
 REPORT_REASONS = ("Flat tyre", "Brakes", "Chain", "Battery", "Saddle", "Other")
+
+STRINGS: dict[str, dict] = {
+    "en": {
+        "brand_sub": "Vélib’ · Paris",
+        "back_nearby": "Nearby",
+        "legend_bikes": "Bikes",
+        "legend_broken": "Likely broken",
+        "you_label": "You",
+        "map_callout_title": "Likely broken bikes here",
+        "map_callout_docks_one": "{short} · {unacc} of {cap} docks",
+        "map_callout_docks_many": "{short} · {unacc} of {cap} docks",
+        "kicker_flagged": "Likely broken bikes",
+        "kicker_nearest_good": "Nearest good station",
+        "kicker_selected": "Selected station",
+        "walk_label": "About {mins} min walk",
+        "dist_m": "{m} m",
+        "dist_km": "{km} km",
+        "decimal_sep": ".",
+        "time_unavailable": "Time unavailable",
+        "checked_1_min": "Checked 1 min ago",
+        "checked_min": "Checked {n} min ago",
+        "checked_h": "Checked {n} h ago",
+        "checked_d": "Checked {n} d ago",
+        "checked_time": "{checked} · {time} Paris time",
+        "time_fmt": "{hour:02d}:{minute:02d}",
+        "bikes_label_one": "available bikes",
+        "bikes_label_many": "available bikes",
+        "mech_word_one": "mechanical",
+        "mech_word_many": "mechanical",
+        "ebike_word_one": "electric",
+        "ebike_word_many": "electric",
+        "free_label_one": "free docks",
+        "free_label_many": "free docks",
+        "cap_sub_one": "of {cap} docks",
+        "cap_sub_many": "of {cap} docks",
+        "notice_flagged_one": "{unacc} of {cap} docks look broken here — likely broken bikes",
+        "notice_flagged_many": "{unacc} of {cap} docks look broken here — likely broken bikes",
+        "notice_broken_one": "1 dock looks broken here — not counted",
+        "notice_broken_many": "{unacc} docks look broken here — not counted",
+        "cta_route": "Route me there",
+        "docks_section_title": "Docks right now",
+        "docks_total_one": "{cap} docks",
+        "docks_total_many": "{cap} docks",
+        "tile_title_m": "Mechanical bike",
+        "tile_title_e": "Electric bike",
+        "tile_title_f": "Free dock",
+        "tile_title_u": "Likely broken — not counted",
+        "legend_free_one": "free dock",
+        "legend_free_many": "free docks",
+        "legend_likely_broken": "likely broken",
+        "report_eyebrow": "Unlock check",
+        "report_title": "Bike at dock {dock}",
+        "report_sub": "You just took this bike",
+        "report_broken_btn": "This bike doesn't work",
+        "report_question": "What’s wrong?",
+        "report_optional": "(optional)",
+        "report_reasons": {
+            "flat_tyre": "Flat tyre",
+            "brakes": "Brakes",
+            "chain": "Chain",
+            "battery": "Battery",
+            "saddle": "Saddle",
+            "other": "Other",
+        },
+        "report_fine_btn": "It's fine, ride on",
+        "confirm_broken": "Reported dock {dock}{detail}.",
+        "confirm_fine": "Marked OK — ride safe.",
+        "err_no_snapshots": (
+            "No Paris snapshots on disk. Run `python3 -m velib.poller start` "
+            "from `velib-explorer/` to collect some."
+        ),
+        "err_no_stations": "No Paris stations to show.",
+    },
+    "fr": {
+        "brand_sub": "Vélib’ · Paris",
+        "back_nearby": "À proximité",
+        "legend_bikes": "Vélos",
+        "legend_broken": "Probablement en panne",
+        "you_label": "Vous",
+        "map_callout_title": "Vélos probablement en panne",
+        "map_callout_docks_one": "{short} · {unacc} place sur {cap}",
+        "map_callout_docks_many": "{short} · {unacc} places sur {cap}",
+        "kicker_flagged": "Vélos probablement en panne",
+        "kicker_nearest_good": "Station conseillée",
+        "kicker_selected": "Station sélectionnée",
+        "walk_label": "Environ {mins} min à pied",
+        "dist_m": "{m} m",
+        "dist_km": "{km} km",
+        "decimal_sep": ",",
+        "time_unavailable": "Heure indisponible",
+        "checked_1_min": "Vérifié il y a 1 min",
+        "checked_min": "Vérifié il y a {n} min",
+        "checked_h": "Vérifié il y a {n} h",
+        "checked_d": "Vérifié il y a {n} j",
+        "checked_time": "{checked} · à {time}",
+        "time_fmt": "{hour:02d} h {minute:02d}",
+        "bikes_label_one": "vélo disponible",
+        "bikes_label_many": "vélos disponibles",
+        "mech_word_one": "mécanique",
+        "mech_word_many": "mécaniques",
+        "ebike_word_one": "électrique",
+        "ebike_word_many": "électriques",
+        "free_label_one": "place libre",
+        "free_label_many": "places libres",
+        "cap_sub_one": "sur {cap} place",
+        "cap_sub_many": "sur {cap} places",
+        "notice_flagged_one": "1 place sur {cap} semble hors service — vélos probablement en panne",
+        "notice_flagged_many": "{unacc} places sur {cap} semblent hors service — vélos probablement en panne",
+        "notice_broken_one": "1 place semble hors service — non comptée",
+        "notice_broken_many": "{unacc} places semblent hors service — non comptées",
+        "cta_route": "M'y guider",
+        "docks_section_title": "Les places en ce moment",
+        "docks_total_one": "{cap} place",
+        "docks_total_many": "{cap} places",
+        "tile_title_m": "Vélo mécanique",
+        "tile_title_e": "Vélo électrique",
+        "tile_title_f": "Place libre",
+        "tile_title_u": "Probablement hors service — non comptée",
+        "legend_free_one": "place libre",
+        "legend_free_many": "places libres",
+        "legend_likely_broken": "probablement en panne",
+        "report_eyebrow": "Au départ",
+        "report_title": "Vélo à la place {dock}",
+        "report_sub": "Vous venez de prendre ce vélo",
+        "report_broken_btn": "Ce vélo ne marche pas",
+        "report_question": "Quel est le problème\u00a0?",
+        "report_optional": "(facultatif)",
+        "report_reasons": {
+            "flat_tyre": "Pneu crevé",
+            "brakes": "Freins",
+            "chain": "Chaîne",
+            "battery": "Batterie",
+            "saddle": "Selle",
+            "other": "Autre",
+        },
+        "report_fine_btn": "Tout va bien, je pars",
+        "confirm_broken": "Place {dock} signalée{detail}.",
+        "confirm_fine": "C'est noté — bonne route\u00a0!",
+        "err_no_snapshots": (
+            "Aucune donnée Paris enregistrée. Lancez `python3 -m velib.poller start` "
+            "depuis `velib-explorer/` pour en collecter."
+        ),
+        "err_no_stations": "Aucune station parisienne à afficher.",
+    },
+}
 
 MAP_WIDTH = 398
 MAP_HEIGHT = 424
@@ -351,6 +498,7 @@ LIVE_FINDER_CSS = """
   white-space: nowrap;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 18%, transparent);
 }
+.lf-flag-callout.lf-lang-fr { transform: translateX(-38%); }
 .lf-flag-callout b { display: block; font-weight: 700; color: var(--text); }
 .lf-flag-callout span { color: var(--muted); font-weight: 500; }
 .lf-pin.oos .lf-pin-circle {
@@ -559,6 +707,10 @@ LIVE_FINDER_CSS = """
   padding-top: 0.65rem;
   border-top: 1px solid var(--line);
   margin-bottom: 0;
+}
+.lf-dock-legend.lf-lang-fr {
+  grid-template-columns: max-content 1fr;
+  column-gap: 1.15rem;
 }
 .lf-dleg {
   display: flex;
@@ -773,6 +925,26 @@ def parse_screen(raw: str | None) -> str:
     return screen if screen in SCREENS else "map"
 
 
+def parse_lang(raw: str | None) -> str:
+    lang = (raw or "en").strip().lower()
+    return lang if lang in LANGS else "en"
+
+
+def _strings(lang: str) -> dict:
+    return STRINGS[parse_lang(lang)]
+
+
+def _plural_str(lang: str, base: str, n: int) -> str:
+    # French uses singular for 0 and 1; English uses singular only for 1.
+    is_one = (n <= 1) if parse_lang(lang) == "fr" else (n == 1)
+    return _strings(lang)[f"{base}_one" if is_one else f"{base}_many"]
+
+
+def format_local_time(as_of, lang: str = "en") -> str:
+    local_dt = config.local(as_of)
+    return _strings(lang)["time_fmt"].format(hour=local_dt.hour, minute=local_dt.minute)
+
+
 def parse_dock_number(raw: str | None) -> int:
     if raw is None:
         return DEFAULT_DOCK_NUMBER
@@ -795,23 +967,26 @@ def walk_minutes(dist_m: float) -> int:
     return max(1, int(round(float(dist_m) / WALK_METRES_PER_MIN)))
 
 
-def distance_label(dist_m: float) -> str:
+def distance_label(dist_m: float, lang: str = "en") -> str:
+    s = _strings(lang)
     dist_m = max(0.0, float(dist_m))
     if dist_m < 1000:
         rounded = max(10, int(round(dist_m, -1)))
-        return f"{rounded} m"
-    return f"{dist_m / 1000:.1f} km"
+        return s["dist_m"].format(m=rounded)
+    km = f"{dist_m / 1000:.1f}".replace(".", s["decimal_sep"])
+    return s["dist_km"].format(km=km)
 
 
-def walk_label(dist_m: float) -> str:
-    return f"About {walk_minutes(dist_m)} min walk"
+def walk_label(dist_m: float, lang: str = "en") -> str:
+    return _strings(lang)["walk_label"].format(mins=walk_minutes(dist_m))
 
 
-def checked_ago(as_of, now=None) -> tuple[str, str]:
+def checked_ago(as_of, now=None, lang: str = "en") -> tuple[str, str]:
     """(freshness_state, 'Checked N min ago') from the latest snapshot timestamp."""
+    s = _strings(lang)
     age = ui.data_age_seconds(as_of, now=now)
     if age is None:
-        return "stale", "Time unavailable"
+        return "stale", s["time_unavailable"]
     if age <= ui.LIVE_WITHIN_SECONDS:
         state = "live"
     elif age <= ui.DELAYED_WITHIN_SECONDS:
@@ -820,22 +995,27 @@ def checked_ago(as_of, now=None) -> tuple[str, str]:
         state = "stale"
     seconds = max(0, int(age))
     if seconds < 90:
-        return state, "Checked 1 min ago"
+        return state, s["checked_1_min"]
     if seconds < 90 * 60:
-        return state, f"Checked {round(seconds / 60)} min ago"
+        return state, s["checked_min"].format(n=round(seconds / 60))
     if seconds < 36 * 3600:
-        return state, f"Checked {round(seconds / 3600)} h ago"
-    return state, f"Checked {round(seconds / 86400)} d ago"
+        return state, s["checked_h"].format(n=round(seconds / 3600))
+    return state, s["checked_d"].format(n=round(seconds / 86400))
 
 
-def broken_docks_notice(unaccounted: int, capacity: int, is_flagged: bool) -> str | None:
+def broken_docks_notice(
+    unaccounted: int,
+    capacity: int,
+    is_flagged: bool,
+    lang: str = "en",
+) -> str | None:
     if unaccounted <= 0:
         return None
     if is_flagged:
-        return f"{unaccounted} of {capacity} docks look broken here — likely broken bikes"
-    if unaccounted == 1:
-        return "1 dock looks broken here — not counted"
-    return f"{unaccounted} docks look broken here — not counted"
+        tmpl = _plural_str(lang, "notice_flagged", unaccounted)
+        return tmpl.format(unacc=unaccounted, cap=capacity)
+    tmpl = _plural_str(lang, "notice_broken", unaccounted)
+    return tmpl.format(unacc=unaccounted, cap=capacity)
 
 
 def build_station_frame(
@@ -907,8 +1087,10 @@ def map_html(
     selected,
     you_lat: float = DEFAULT_YOU_LAT,
     you_lon: float = DEFAULT_YOU_LON,
+    lang: str = "en",
 ) -> str:
     """Slippy-tile Paris street map with exact Web Mercator station pins."""
+    s = _strings(lang)
     sel_id = str(selected["station_id"])
     sel_lat, sel_lon = float(selected["lat"]), float(selected["lon"])
     # Frame around "You" with a slight north bias so Opéra / Quatre-Septembre
@@ -981,11 +1163,17 @@ def map_html(
             callout = ""
             if not flagged_callout_shown:
                 flagged_callout_shown = True
-                short = escape(_short_station_label(str(row.station_name)))
+                short = _short_station_label(str(row.station_name))
+                callout_sub = _plural_str(lang, "map_callout_docks", unacc).format(
+                    short=short, unacc=unacc, cap=cap
+                )
+                callout_cls = (
+                    "lf-flag-callout lf-lang-fr" if parse_lang(lang) == "fr" else "lf-flag-callout"
+                )
                 callout = (
-                    '<div class="lf-flag-callout">'
-                    '<b>Likely broken bikes here</b>'
-                    f'<span>{short} &middot; {unacc} of {cap} docks</span>'
+                    f'<div class="{callout_cls}">'
+                    f'<b>{escape(s["map_callout_title"])}</b>'
+                    f'<span>{escape(callout_sub)}</span>'
                     '</div>'
                 )
             cls = "lf-pin flagged selected" if is_sel else "lf-pin flagged"
@@ -1011,13 +1199,13 @@ def map_html(
         you_html = (
             f'<div class="lf-you" style="left:{you_x:.1f}px;top:{you_y:.1f}px">'
             '<div class="lf-you-halo"><div class="lf-you-dot"></div></div>'
-            '<div class="lf-you-label">You</div></div>'
+            f'<div class="lf-you-label">{escape(s["you_label"])}</div></div>'
         )
 
     legend_html = (
         '<div class="lf-map-legend">'
-        '<span class="lf-leg-item"><i class="lf-leg-dot good"></i>Bikes</span>'
-        '<span class="lf-leg-item"><i class="lf-leg-dot flag"></i>Likely broken</span>'
+        f'<span class="lf-leg-item"><i class="lf-leg-dot good"></i>{escape(s["legend_bikes"])}</span>'
+        f'<span class="lf-leg-item"><i class="lf-leg-dot flag"></i>{escape(s["legend_broken"])}</span>'
         '</div>'
     )
     attrib_html = '<div class="lf-attrib">&copy; OpenStreetMap</div>'
@@ -1033,25 +1221,38 @@ def map_html(
     )
 
 
-def dock_grid_html(mechanical: int, ebike: int, free: int, unaccounted: int) -> str:
+def dock_grid_html(
+    mechanical: int,
+    ebike: int,
+    free: int,
+    unaccounted: int,
+    lang: str = "en",
+) -> str:
     """Grid of one tile per dock, shaped and patterned to survive B&W print."""
+    s = _strings(lang)
     m = ui._count(mechanical)
     e = ui._count(ebike)
     f = ui._count(free)
     u = ui._count(unaccounted)
     cells = (
-        ['<div class="lf-dock m" title="Mechanical bike">M</div>'] * m
-        + ['<div class="lf-dock e" title="Electric bike">E</div>'] * e
-        + ['<div class="lf-dock f" title="Free dock"></div>'] * f
-        + ['<div class="lf-dock u" title="Likely broken — not counted"><span>&times;</span></div>'] * u
+        [f'<div class="lf-dock m" title="{escape(s["tile_title_m"])}">M</div>'] * m
+        + [f'<div class="lf-dock e" title="{escape(s["tile_title_e"])}">E</div>'] * e
+        + [f'<div class="lf-dock f" title="{escape(s["tile_title_f"])}"></div>'] * f
+        + [
+            f'<div class="lf-dock u" title="{escape(s["tile_title_u"])}">'
+            '<span>&times;</span></div>'
+        ] * u
     )
-    free_label = "free dock" if f == 1 else "free docks"
+    mech_word = _plural_str(lang, "mech_word", m)
+    ebike_word = _plural_str(lang, "ebike_word", e)
+    free_label = _plural_str(lang, "legend_free", f)
+    legend_cls = "lf-dock-legend lf-lang-fr" if parse_lang(lang) == "fr" else "lf-dock-legend"
     legend = (
-        '<div class="lf-dock-legend">'
-        f'<div class="lf-dleg"><i class="lf-dleg-box m">M</i><span><b>{m}</b> mechanical</span></div>'
-        f'<div class="lf-dleg"><i class="lf-dleg-box e">E</i><span><b>{e}</b> electric</span></div>'
-        f'<div class="lf-dleg"><i class="lf-dleg-box f"></i><span><b>{f}</b> {free_label}</span></div>'
-        f'<div class="lf-dleg"><i class="lf-dleg-box u"></i><span><b>{u}</b> likely broken</span></div>'
+        f'<div class="{legend_cls}">'
+        f'<div class="lf-dleg"><i class="lf-dleg-box m">M</i><span><b>{m}</b> {escape(mech_word)}</span></div>'
+        f'<div class="lf-dleg"><i class="lf-dleg-box e">E</i><span><b>{e}</b> {escape(ebike_word)}</span></div>'
+        f'<div class="lf-dleg"><i class="lf-dleg-box f"></i><span><b>{f}</b> {escape(free_label)}</span></div>'
+        f'<div class="lf-dleg"><i class="lf-dleg-box u"></i><span><b>{u}</b> {escape(s["legend_likely_broken"])}</span></div>'
         '</div>'
     )
     return (
@@ -1060,21 +1261,29 @@ def dock_grid_html(mechanical: int, ebike: int, free: int, unaccounted: int) -> 
     )
 
 
-def render_map_screen(cf: pd.DataFrame, station, is_nearest_good: bool, as_of) -> None:
-    state, checked_text = checked_ago(as_of)
-    local_time = f"{config.local(as_of):%H:%M}"
+def render_map_screen(
+    cf: pd.DataFrame,
+    station,
+    is_nearest_good: bool,
+    as_of,
+    lang: str = "en",
+) -> None:
+    s = _strings(lang)
+    state, checked_text = checked_ago(as_of, lang=lang)
+    local_time = format_local_time(as_of, lang=lang)
+    checked_line = s["checked_time"].format(checked=checked_text, time=local_time)
     st.markdown(
         '<div class="lf-top">'
         '<div class="lf-brand">'
         '<span class="lf-brand-title">Live Finder</span>'
-        '<span class="lf-brand-sub">V&eacute;lib&rsquo; &middot; Paris</span>'
+        f'<span class="lf-brand-sub">{escape(s["brand_sub"])}</span>'
         '</div>'
         f'<div class="lf-pill"><i class="lf-pill-dot {state}"></i>{escape(checked_text)}</div>'
         '</div>',
         unsafe_allow_html=True,
     )
 
-    st.markdown(map_html(cf, station), unsafe_allow_html=True)
+    st.markdown(map_html(cf, station, lang=lang), unsafe_allow_html=True)
 
     mech = ui._count(station["mechanical"])
     ebike = ui._count(station["ebike"])
@@ -1086,12 +1295,12 @@ def render_map_screen(cf: pd.DataFrame, station, is_nearest_good: bool, as_of) -
     dist_m = float(station["dist_m"])
 
     kicker = (
-        "Likely broken bikes"
+        s["kicker_flagged"]
         if is_flagged
-        else ("Nearest good station" if is_nearest_good else "Selected station")
+        else (s["kicker_nearest_good"] if is_nearest_good else s["kicker_selected"])
     )
     kicker_cls = "lf-kicker warn" if is_flagged else "lf-kicker"
-    notice = broken_docks_notice(unacc, cap, is_flagged)
+    notice = broken_docks_notice(unacc, cap, is_flagged, lang=lang)
     notice_html = (
         f'<div class="lf-notice{" flagged" if is_flagged else ""}">'
         '<i class="lf-hatch-swatch"></i>'
@@ -1099,42 +1308,50 @@ def render_map_screen(cf: pd.DataFrame, station, is_nearest_good: bool, as_of) -
         if notice
         else ""
     )
+    bikes_label = _plural_str(lang, "bikes_label", bikes)
+    mech_word = _plural_str(lang, "mech_word", mech)
+    ebike_word = _plural_str(lang, "ebike_word", ebike)
+    free_label = _plural_str(lang, "free_label", free)
+    cap_sub = _plural_str(lang, "cap_sub", cap).format(cap=cap)
 
     st.markdown(
         '<div class="lf-card">'
         '<div class="lf-card-head">'
         f'<span class="{kicker_cls}">{escape(kicker)}</span>'
-        f'<span class="lf-walk-badge">{escape(walk_label(dist_m))} &middot; {escape(distance_label(dist_m))}</span>'
+        f'<span class="lf-walk-badge">{escape(walk_label(dist_m, lang))} &middot; '
+        f'{escape(distance_label(dist_m, lang))}</span>'
         '</div>'
         f'<div class="lf-station-name">{escape(str(station["station_name"]))}</div>'
         '<div class="lf-counts">'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{bikes}</div>'
-        '<div class="lf-stat-label">available bikes</div>'
-        f'<div class="lf-stat-sub">{mech} mechanical &middot; {ebike} electric</div>'
+        f'<div class="lf-stat-label">{escape(bikes_label)}</div>'
+        f'<div class="lf-stat-sub">{mech} {escape(mech_word)} &middot; {ebike} {escape(ebike_word)}</div>'
         '</div>'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{free}</div>'
-        '<div class="lf-stat-label">free docks</div>'
-        f'<div class="lf-stat-sub">of {cap} docks</div>'
+        f'<div class="lf-stat-label">{escape(free_label)}</div>'
+        f'<div class="lf-stat-sub">{escape(cap_sub)}</div>'
         '</div>'
         '</div>'
         f'{notice_html}'
-        f'<div class="lf-checked">{escape(checked_text)} &middot; {escape(local_time)} Paris time</div>'
+        f'<div class="lf-checked">{escape(checked_line)}</div>'
         '</div>',
         unsafe_allow_html=True,
     )
 
     with st.container(key="lf_cta"):
-        st.button("Route me there", key="lf_route_map", width="stretch")
+        st.button(s["cta_route"], key="lf_route_map", width="stretch")
 
 
-def render_station_screen(station, as_of) -> None:
-    state, checked_text = checked_ago(as_of)
-    local_time = f"{config.local(as_of):%H:%M}"
+def render_station_screen(station, as_of, lang: str = "en") -> None:
+    s = _strings(lang)
+    state, checked_text = checked_ago(as_of, lang=lang)
+    local_time = format_local_time(as_of, lang=lang)
+    checked_line = s["checked_time"].format(checked=checked_text, time=local_time)
     st.markdown(
         '<div class="lf-top">'
-        '<span class="lf-back">&larr; Nearby</span>'
+        f'<span class="lf-back">&larr; {escape(s["back_nearby"])}</span>'
         f'<div class="lf-pill"><i class="lf-pill-dot {state}"></i>{escape(checked_text)}</div>'
         '</div>',
         unsafe_allow_html=True,
@@ -1149,7 +1366,7 @@ def render_station_screen(station, as_of) -> None:
     is_flagged = bool(station["is_flagged"])
     dist_m = float(station["dist_m"])
 
-    notice = broken_docks_notice(unacc, cap, is_flagged)
+    notice = broken_docks_notice(unacc, cap, is_flagged, lang=lang)
     notice_html = (
         f'<div class="lf-notice{" flagged" if is_flagged else ""}">'
         '<i class="lf-hatch-swatch"></i>'
@@ -1157,26 +1374,32 @@ def render_station_screen(station, as_of) -> None:
         if notice
         else ""
     )
+    bikes_label = _plural_str(lang, "bikes_label", bikes)
+    mech_word = _plural_str(lang, "mech_word", mech)
+    ebike_word = _plural_str(lang, "ebike_word", ebike)
+    free_label = _plural_str(lang, "free_label", free)
+    cap_sub = _plural_str(lang, "cap_sub", cap).format(cap=cap)
+    docks_total = _plural_str(lang, "docks_total", cap).format(cap=cap)
 
     st.markdown(
         '<div class="lf-card">'
         f'<div class="lf-station-name lg">{escape(str(station["station_name"]))}</div>'
-        f'<div class="lf-meta-line">{escape(walk_label(dist_m))} &middot; '
-        f'{escape(distance_label(dist_m))}</div>'
+        f'<div class="lf-meta-line">{escape(walk_label(dist_m, lang))} &middot; '
+        f'{escape(distance_label(dist_m, lang))}</div>'
         '<div class="lf-counts">'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{bikes}</div>'
-        '<div class="lf-stat-label">available bikes</div>'
-        f'<div class="lf-stat-sub">{mech} mechanical &middot; {ebike} electric</div>'
+        f'<div class="lf-stat-label">{escape(bikes_label)}</div>'
+        f'<div class="lf-stat-sub">{mech} {escape(mech_word)} &middot; {ebike} {escape(ebike_word)}</div>'
         '</div>'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{free}</div>'
-        '<div class="lf-stat-label">free docks</div>'
-        f'<div class="lf-stat-sub">of {cap} docks</div>'
+        f'<div class="lf-stat-label">{escape(free_label)}</div>'
+        f'<div class="lf-stat-sub">{escape(cap_sub)}</div>'
         '</div>'
         '</div>'
         f'{notice_html}'
-        f'<div class="lf-checked">{escape(checked_text)} &middot; {escape(local_time)} Paris time</div>'
+        f'<div class="lf-checked">{escape(checked_line)}</div>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -1184,19 +1407,20 @@ def render_station_screen(station, as_of) -> None:
     st.markdown(
         '<div class="lf-card">'
         '<div class="lf-section-head">'
-        '<span class="lf-section-title">Docks right now</span>'
-        f'<span class="lf-section-sub">{cap} docks</span>'
+        f'<span class="lf-section-title">{escape(s["docks_section_title"])}</span>'
+        f'<span class="lf-section-sub">{escape(docks_total)}</span>'
         '</div>'
-        f'{dock_grid_html(mech, ebike, free, unacc)}'
+        f'{dock_grid_html(mech, ebike, free, unacc, lang=lang)}'
         '</div>',
         unsafe_allow_html=True,
     )
 
     with st.container(key="lf_cta"):
-        st.button("Route me there", key="lf_route_station", width="stretch")
+        st.button(s["cta_route"], key="lf_route_station", width="stretch")
 
 
-def render_report_screen(station, dock_number: int) -> None:
+def render_report_screen(station, dock_number: int, lang: str = "en") -> None:
+    s = _strings(lang)
     station_name = str(station["station_name"]) if station is not None else "Paris"
     st.markdown(
         '<div class="lf-top">'
@@ -1210,9 +1434,9 @@ def render_report_screen(station, dock_number: int) -> None:
 
     st.markdown(
         '<div class="lf-report-hero">'
-        '<div class="lf-report-eyebrow">Unlock check</div>'
-        f'<h1 class="lf-report-title">Bike at dock {dock_number}</h1>'
-        '<p class="lf-report-sub">You just took this bike</p>'
+        f'<div class="lf-report-eyebrow">{escape(s["report_eyebrow"])}</div>'
+        f'<h1 class="lf-report-title">{escape(s["report_title"].format(dock=dock_number))}</h1>'
+        f'<p class="lf-report-sub">{escape(s["report_sub"])}</p>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -1220,47 +1444,52 @@ def render_report_screen(station, dock_number: int) -> None:
     chosen_chips = st.session_state.setdefault("lf_report_chips", [])
 
     with st.container(key="lf_broken_btn"):
-        if st.button("This bike doesn't work", key="lf_report_broken", width="stretch"):
+        if st.button(s["report_broken_btn"], key="lf_report_broken", width="stretch"):
             st.session_state["lf_report_status"] = "broken"
 
     st.markdown(
-        '<div class="lf-chips-label">What&rsquo;s wrong? <span style="color:var(--muted);font-weight:500">(optional)</span></div>',
+        f'<div class="lf-chips-label">{escape(s["report_question"])} '
+        f'<span style="color:var(--muted);font-weight:500">{escape(s["report_optional"])}</span></div>',
         unsafe_allow_html=True,
     )
 
+    reasons = s["report_reasons"]
     with st.container(key="lf_chips"):
-        for row_idx in range(0, len(REPORT_REASONS), 2):
+        for row_idx in range(0, len(REPORT_REASON_KEYS), 2):
             cols = st.columns(2)
-            for col, reason in zip(cols, REPORT_REASONS[row_idx:row_idx + 2]):
-                active = reason in chosen_chips
+            for col, reason_key in zip(cols, REPORT_REASON_KEYS[row_idx:row_idx + 2]):
+                label = reasons[reason_key]
+                active = reason_key in chosen_chips
                 if col.button(
-                    reason,
-                    key=f"lf_chip_{reason.lower().replace(' ', '_')}",
+                    label,
+                    key=f"lf_chip_{reason_key}",
                     type="primary" if active else "secondary",
                     width="stretch",
                 ):
                     if active:
-                        chosen_chips.remove(reason)
+                        chosen_chips.remove(reason_key)
                     else:
-                        chosen_chips.append(reason)
+                        chosen_chips.append(reason_key)
                     st.rerun()
 
     st.markdown('<div style="height:1.1rem"></div>', unsafe_allow_html=True)
 
     with st.container(key="lf_fine_btn"):
-        if st.button("It's fine, ride on", key="lf_report_fine", width="stretch"):
+        if st.button(s["report_fine_btn"], key="lf_report_fine", width="stretch"):
             st.session_state["lf_report_status"] = "fine"
 
     status = st.session_state.get("lf_report_status")
     if status == "broken":
-        detail = f" ({', '.join(chosen_chips)})" if chosen_chips else ""
+        chosen_labels = [reasons[k] for k in chosen_chips if k in reasons]
+        detail = f" ({', '.join(chosen_labels)})" if chosen_labels else ""
+        msg = s["confirm_broken"].format(dock=dock_number, detail=detail)
         st.markdown(
-            f'<div class="lf-confirm fault">Reported dock {dock_number}{escape(detail)}.</div>',
+            f'<div class="lf-confirm fault">{escape(msg)}</div>',
             unsafe_allow_html=True,
         )
     elif status == "fine":
         st.markdown(
-            '<div class="lf-confirm">Marked OK &mdash; ride safe.</div>',
+            f'<div class="lf-confirm">{escape(s["confirm_fine"])}</div>',
             unsafe_allow_html=True,
         )
 
@@ -1270,11 +1499,11 @@ def render() -> None:
     if (_query_param("embed") or "").lower() == "true":
         st.markdown(EMBED_CSS, unsafe_allow_html=True)
 
+    lang = parse_lang(_query_param("lang", "en"))
+    s = _strings(lang)
+
     if CITY not in ui.snapshot_cities():
-        st.error(
-            "No Paris snapshots on disk. Run `python3 -m velib.poller start` "
-            "from `velib-explorer/` to collect some."
-        )
+        st.error(s["err_no_snapshots"])
         return
 
     screen = parse_screen(_query_param("screen", "map"))
@@ -1283,16 +1512,16 @@ def render() -> None:
 
     cf, as_of = build_station_frame()
     if cf.empty or as_of is None:
-        st.info("No Paris stations to show.")
+        st.info(s["err_no_stations"])
         return
 
     station, is_nearest_good = pick_station(cf, requested_station)
     if screen == "map":
-        render_map_screen(cf, station, is_nearest_good, as_of)
+        render_map_screen(cf, station, is_nearest_good, as_of, lang=lang)
     elif screen == "station":
-        render_station_screen(station, as_of)
+        render_station_screen(station, as_of, lang=lang)
     else:
-        render_report_screen(station, dock_number)
+        render_report_screen(station, dock_number, lang=lang)
 
 
 render()
