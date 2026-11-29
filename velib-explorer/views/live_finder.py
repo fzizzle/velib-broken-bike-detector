@@ -57,7 +57,11 @@ LIVE_FINDER_CSS = """
   margin: 0 auto !important;
 }
 [data-testid="stVerticalBlock"] { gap: 0.65rem !important; }
+[data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 [data-testid="stMarkdownContainer"] p { max-width: none; }
+[data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child) {
+  display: none !important;
+}
 [data-testid="stDecoration"] { display: none !important; }
 @media (max-width: 520px) {
   [data-testid="stHeader"],
@@ -378,7 +382,7 @@ LIVE_FINDER_CSS = """
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--ok);
+  color: color-mix(in srgb, var(--ok) 72%, var(--text));
 }
 .lf-kicker.warn { color: var(--fault-ink); }
 .lf-walk-badge {
@@ -524,7 +528,7 @@ LIVE_FINDER_CSS = """
 .lf-dock.f {
   background: var(--surface);
   color: var(--muted);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, var(--line));
 }
 .lf-dock.u {
   background: repeating-linear-gradient(
@@ -554,7 +558,7 @@ LIVE_FINDER_CSS = """
   gap: 0.45rem 0.75rem;
   padding-top: 0.65rem;
   border-top: 1px solid var(--line);
-  margin-bottom: 0.55rem;
+  margin-bottom: 0;
 }
 .lf-dleg {
   display: flex;
@@ -584,7 +588,10 @@ LIVE_FINDER_CSS = """
   border: 1.5px solid var(--text);
   box-shadow: inset 0 0 0 1px var(--surface);
 }
-.lf-dleg-box.f { background: var(--surface); border: 1.5px solid var(--line); }
+.lf-dleg-box.f {
+  background: var(--surface);
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, var(--line));
+}
 .lf-dleg-box.u {
   background: repeating-linear-gradient(
     135deg,
@@ -592,11 +599,6 @@ LIVE_FINDER_CSS = """
     var(--surface) 3px 6px
   );
   border: 1.5px solid var(--fault);
-}
-.lf-footnote {
-  font-size: 0.76rem;
-  color: var(--muted);
-  line-height: 1.35;
 }
 
 /* Report screen */
@@ -636,7 +638,7 @@ LIVE_FINDER_CSS = """
   font-size: 0.92rem;
   font-weight: 600;
   color: var(--text);
-  margin: 0.55rem 0 0.1rem;
+  margin: 0.4rem 0 0.05rem;
 }
 .lf-chips-hint {
   font-size: 0.8rem;
@@ -697,7 +699,7 @@ LIVE_FINDER_CSS = """
   border-radius: 999px !important;
   background: var(--surface) !important;
   color: var(--text) !important;
-  border: 1.5px solid var(--line) !important;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 60%, var(--line)) !important;
 }
 .st-key-lf_chips .stButton > button p,
 .st-key-lf_chips .stButton > button span {
@@ -806,10 +808,10 @@ def walk_label(dist_m: float) -> str:
 
 
 def checked_ago(as_of, now=None) -> tuple[str, str]:
-    """(freshness_state, 'Checked N min ago') from the latest poll timestamp."""
+    """(freshness_state, 'Checked N min ago') from the latest snapshot timestamp."""
     age = ui.data_age_seconds(as_of, now=now)
     if age is None:
-        return "stale", "No poll time"
+        return "stale", "Time unavailable"
     if age <= ui.LIVE_WITHIN_SECONDS:
         state = "live"
     elif age <= ui.DELAYED_WITHIN_SECONDS:
@@ -1043,18 +1045,18 @@ def dock_grid_html(mechanical: int, ebike: int, free: int, unaccounted: int) -> 
         + ['<div class="lf-dock f" title="Free dock"></div>'] * f
         + ['<div class="lf-dock u" title="Likely broken — not counted"><span>&times;</span></div>'] * u
     )
+    free_label = "free dock" if f == 1 else "free docks"
     legend = (
         '<div class="lf-dock-legend">'
         f'<div class="lf-dleg"><i class="lf-dleg-box m">M</i><span><b>{m}</b> mechanical</span></div>'
         f'<div class="lf-dleg"><i class="lf-dleg-box e">E</i><span><b>{e}</b> electric</span></div>'
-        f'<div class="lf-dleg"><i class="lf-dleg-box f"></i><span><b>{f}</b> free docks</span></div>'
-        f'<div class="lf-dleg"><i class="lf-dleg-box u"></i><span><b>{u}</b> not counted</span></div>'
+        f'<div class="lf-dleg"><i class="lf-dleg-box f"></i><span><b>{f}</b> {free_label}</span></div>'
+        f'<div class="lf-dleg"><i class="lf-dleg-box u"></i><span><b>{u}</b> likely broken</span></div>'
         '</div>'
     )
     return (
         f'<div class="lf-dock-grid">{"".join(cells)}</div>'
         f'{legend}'
-        '<div class="lf-footnote">Grouped by type &mdash; the feed gives station counts, not dock positions.</div>'
     )
 
 
@@ -1084,7 +1086,7 @@ def render_map_screen(cf: pd.DataFrame, station, is_nearest_good: bool, as_of) -
     dist_m = float(station["dist_m"])
 
     kicker = (
-        "Flagged station"
+        "Likely broken bikes"
         if is_flagged
         else ("Nearest good station" if is_nearest_good else "Selected station")
     )
@@ -1108,7 +1110,7 @@ def render_map_screen(cf: pd.DataFrame, station, is_nearest_good: bool, as_of) -
         '<div class="lf-counts">'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{bikes}</div>'
-        '<div class="lf-stat-label">bikes to count on</div>'
+        '<div class="lf-stat-label">available bikes</div>'
         f'<div class="lf-stat-sub">{mech} mechanical &middot; {ebike} electric</div>'
         '</div>'
         '<div class="lf-stat">'
@@ -1160,17 +1162,17 @@ def render_station_screen(station, as_of) -> None:
         '<div class="lf-card">'
         f'<div class="lf-station-name lg">{escape(str(station["station_name"]))}</div>'
         f'<div class="lf-meta-line">{escape(walk_label(dist_m))} &middot; '
-        f'{escape(distance_label(dist_m))} &middot; {cap} docks</div>'
+        f'{escape(distance_label(dist_m))}</div>'
         '<div class="lf-counts">'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{bikes}</div>'
-        '<div class="lf-stat-label">bikes to count on</div>'
+        '<div class="lf-stat-label">available bikes</div>'
         f'<div class="lf-stat-sub">{mech} mechanical &middot; {ebike} electric</div>'
         '</div>'
         '<div class="lf-stat">'
         f'<div class="lf-stat-num">{free}</div>'
         '<div class="lf-stat-label">free docks</div>'
-        f'<div class="lf-stat-sub">{unacc} not counted</div>'
+        f'<div class="lf-stat-sub">of {cap} docks</div>'
         '</div>'
         '</div>'
         f'{notice_html}'
@@ -1214,8 +1216,6 @@ def render_report_screen(station, dock_number: int) -> None:
         '</div>',
         unsafe_allow_html=True,
     )
-
-    st.markdown('<div style="height:0.35rem"></div>', unsafe_allow_html=True)
 
     chosen_chips = st.session_state.setdefault("lf_report_chips", [])
 

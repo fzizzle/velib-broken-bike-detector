@@ -1,6 +1,7 @@
 """Page tests for the rider-facing Live Finder prototype."""
 
 from datetime import timedelta
+import re
 
 import pandas as pd
 import pytest
@@ -10,6 +11,13 @@ from streamlit.testing.v1 import AppTest
 from velib import config, feeds, poller
 
 LIVE_FINDER_PAGE = str(config.APP_ROOT / "views" / "live_finder.py")
+JARGON_RE = re.compile(r"\b(unaccounted|detector|poll|flag|flagged)\b", re.IGNORECASE)
+
+
+def _visible_text(app) -> str:
+    raw = "\n".join(block.value for block in app.markdown)
+    no_style = re.sub(r"<style.*?</style>", " ", raw, flags=re.DOTALL | re.IGNORECASE)
+    return re.sub(r"<[^>]+>", " ", no_style)
 
 
 def _snap_row(ts, station_id, name, lat, lon, capacity, mechanical, ebike,
@@ -102,8 +110,24 @@ def test_station_screen_renders_dock_grid_and_respects_station_param(synthetic_p
     assert 'class="lf-dock e"' in md
     assert 'class="lf-dock f"' in md
     assert 'class="lf-dock u"' in md
+    assert "of 20 docks" in md
+    assert "<b>3</b> likely broken" in md
+    assert "Grouped by type" not in md
+    assert "the feed gives" not in md
     assert "3 docks look broken here — not counted" in md
     assert [b.label for b in app.button] == ["Route me there"]
+
+
+def test_rider_screens_contain_no_project_jargon(synthetic_paris):
+    for params in (
+        {"screen": "map"},
+        {"screen": "map", "station": "2012"},
+        {"screen": "station", "station": "2014"},
+        {"screen": "report", "station": "2014"},
+    ):
+        app = _run_page(params)
+        visible = _visible_text(app)
+        assert not JARGON_RE.search(visible), f"jargon in {params}: {visible}"
 
 
 def test_station_screen_switches_when_another_station_is_requested(synthetic_paris):
