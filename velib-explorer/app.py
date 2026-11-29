@@ -19,6 +19,10 @@ PAGES = {
         st.Page("views/stations.py", title="Problem stations",
                 icon=":material/location_on:"),
     ],
+    "Riders": [
+        st.Page("views/live_finder.py", title="Live Finder (prototype)",
+                icon=":material/directions_bike:"),
+    ],
 }
 
 st.navigation(PAGES).run()
