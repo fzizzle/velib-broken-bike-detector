@@ -9,6 +9,10 @@ Images are referenced as uploaded artifact assets (`/_blob/…`). Their sources
 are `docs/images/`, the video stills in the prototype-video folder, and the ant
 photo from the Insight Day deck.
 
+The `demo` slide plays a 32-second muted loop of the app (`data-video` on its
+image). It is cut from screen clips A, B, D and E of the prototype video, and
+the clip and its still are kept in `~/Videos/SUSI video/pitch-deck/`.
+
 Still to fill in before Demo Day: the pilot budget (`[€__]`) on the `next`
 slide, the number of riders who tested Live Finder (`[n]`) on `journey` and
 `lenses`, and the price per station on `model`.
